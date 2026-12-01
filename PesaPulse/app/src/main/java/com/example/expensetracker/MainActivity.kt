@@ -21,7 +21,7 @@ class MainActivity : FragmentActivity() {
                     factory = object : ViewModelProvider.Factory {
                         @Suppress("UNCHECKED_CAST")
                         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                            ExpenseViewModel(container.repository, container.categorizer) as T
+                            ExpenseViewModel(container.repository, container.categorizer, container.openAiKeyStore) as T
                     },
                 )
                 ExpenseScreen(vm)

@@ -8,10 +8,12 @@ import com.example.expensetracker.ai.NaiveBayesCategorizer
 import com.example.expensetracker.ai.RuleBasedCategorizer
 import com.example.expensetracker.data.AppDatabase
 import com.example.expensetracker.data.ExpenseRepository
+import com.example.expensetracker.security.OpenAiKeyStore
 import com.example.expensetracker.worker.SmsSyncWorker
 
 /** App dependency container with on-device AI ML models. */
 class AppContainer(app: Application) {
+    val openAiKeyStore = OpenAiKeyStore(app)
     private val db = Room.databaseBuilder(app, AppDatabase::class.java, "expenses.db")
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()

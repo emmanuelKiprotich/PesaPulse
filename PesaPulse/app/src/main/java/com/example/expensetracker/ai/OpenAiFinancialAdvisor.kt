@@ -26,70 +26,74 @@ data class FinancialContext(
     val recommendedDailyBudgetMinor: Long = 0L
 )
 
-object GeminiFinancialAdvisor {
+object OpenAiFinancialAdvisor {
 
     suspend fun getFinancialAdvice(
         apiKey: String?,
         context: FinancialContext,
         query: String? = null
     ): String = withContext(Dispatchers.IO) {
+        var cloudFailed = false
         if (!apiKey.isNullOrBlank()) {
             try {
-                val apiResponse = callGeminiApi(apiKey.trim(), buildPrompt(context, query))
+                val apiResponse = callOpenAiApi(apiKey.trim(), buildPrompt(context, query))
                 if (apiResponse.isNotBlank()) {
                     return@withContext apiResponse
                 }
+                cloudFailed = true
             } catch (_: Exception) {
-                // Fall back to offline rule-based advisory engine
+                cloudFailed = true
             }
         }
-        generateOfflineAdvice(context, query)
+        generateOfflineAdvice(context, query) + if (cloudFailed) {
+            "\n\nOpenAI could not be reached, so this answer uses the offline coach. Check your API key, account access, and internet connection."
+        } else ""
     }
 
-    private fun callGeminiApi(apiKey: String, promptText: String): String {
-        val url = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey")
+    private fun callOpenAiApi(apiKey: String, promptText: String): String {
+        val url = URL("https://api.openai.com/v1/chat/completions")
         val conn = url.openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        conn.setRequestProperty("Authorization", "Bearer $apiKey")
         conn.doOutput = true
         conn.connectTimeout = 10_000
         conn.readTimeout = 10_000
 
         val requestBody = JSONObject().apply {
-            put("contents", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("parts", JSONArray().apply {
-                        put(JSONObject().apply {
-                            put("text", promptText)
-                        })
-                    })
-                })
+            put("model", "gpt-4o-mini")
+            put("messages", JSONArray().apply {
+                put(JSONObject().put("role", "system").put("content", "You are PesaPulse Financial Advisor, a practical and careful financial coach for Kenyan students. Use KES and do not claim certainty about financial outcomes."))
+                put(JSONObject().put("role", "user").put("content", promptText))
             })
+            put("temperature", 0.4)
         }
 
-        OutputStreamWriter(conn.outputStream, "UTF-8").use { writer ->
-            writer.write(requestBody.toString())
-            writer.flush()
-        }
-
-        if (conn.responseCode in 200..299) {
-            val responseStr = BufferedReader(InputStreamReader(conn.inputStream, "UTF-8")).use { it.readText() }
-            val json = JSONObject(responseStr)
-            val candidates = json.optJSONArray("candidates")
-            if (candidates != null && candidates.length() > 0) {
-                val candidate = candidates.getJSONObject(0)
-                val parts = candidate.optJSONObject("content")?.optJSONArray("parts")
-                if (parts != null && parts.length() > 0) {
-                    return parts.getJSONObject(0).optString("text", "")
-                }
+        try {
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write(requestBody.toString())
             }
+
+            val responseCode = conn.responseCode
+            val responseStream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
+            val responseStr = responseStream?.use { BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText() }.orEmpty()
+            if (responseCode !in 200..299) {
+                throw IllegalStateException("OpenAI request failed with HTTP $responseCode")
+            }
+
+            val choices = JSONObject(responseStr).optJSONArray("choices")
+            if (choices != null && choices.length() > 0) {
+                return choices.getJSONObject(0).optJSONObject("message")?.optString("content", "")?.trim().orEmpty()
+            }
+        } finally {
+            conn.disconnect()
         }
         return ""
     }
 
     private fun buildPrompt(context: FinancialContext, query: String?): String {
         val sb = StringBuilder()
-        sb.append("You are PesaPouch Financial Advisor, a smart AI assistant for Kenyan university students and young adults.\n")
+        sb.append("You are PesaPulse Financial Advisor, a smart AI assistant for Kenyan university students and young adults.\n")
         sb.append("Here is the user's current financial context:\n")
         sb.append("- Total Spent: KES %.2f\n".format(context.totalSpentMinor / 100.0))
         sb.append("- Total Income: KES %.2f\n".format(context.totalIncomeMinor / 100.0))
@@ -137,10 +141,10 @@ object GeminiFinancialAdvisor {
         val sb = StringBuilder()
 
         if (!query.isNullOrBlank()) {
-            sb.append("🤖 **PesaPouch AI Coach Advice**\n\n")
+            sb.append("🤖 **PesaPulse AI Coach Advice**\n\n")
             sb.append("Regarding: \"$query\"\n\n")
         } else {
-            sb.append("📊 **PesaPouch Smart Financial Audit**\n\n")
+            sb.append("📊 **PesaPulse Smart Financial Audit**\n\n")
         }
 
         // Status overview
@@ -170,8 +174,17 @@ object GeminiFinancialAdvisor {
             sb.append("🤝 **Chama Goals**: Great job contributing to your Chama targets: $chamaSummary.\n\n")
         }
 
-        sb.append("ℹ️ *Tip: Set your Gemini API key in Settings for AI-powered personalized responses.*")
+        sb.append("ℹ️ *Add an OpenAI API key in AI Coach settings for personalized cloud responses.*")
 
         return sb.toString()
     }
+}
+
+/** Compatibility facade for existing app integrations and tests. */
+object GeminiFinancialAdvisor {
+    suspend fun getFinancialAdvice(
+        apiKey: String?,
+        context: FinancialContext,
+        query: String? = null
+    ): String = OpenAiFinancialAdvisor.getFinancialAdvice(apiKey, context, query)
 }

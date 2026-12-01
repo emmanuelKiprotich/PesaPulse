@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -432,7 +433,7 @@ fun ExpenseScreen(vm: ExpenseViewModel) {
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "PesaPouch",
+                                    "PesaPulse",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
@@ -1565,12 +1566,12 @@ private fun SemesterCoachTab(
     formatMoney: (Long) -> String,
     onAdjustClick: () -> Unit
 ) {
-    val geminiApiKey by vm.geminiApiKey.collectAsStateWithLifecycle()
+    val openAiApiKey by vm.openAiApiKey.collectAsStateWithLifecycle()
     val isAiLoading by vm.isAiLoading.collectAsStateWithLifecycle()
     val aiChatMessages by vm.aiChatMessages.collectAsStateWithLifecycle()
     var userQuery by remember { mutableStateOf("") }
     var showApiKeyDialog by remember { mutableStateOf(false) }
-    var tempKeyInput by remember { mutableStateOf(geminiApiKey) }
+    var tempKeyInput by remember { mutableStateOf(openAiApiKey) }
 
     if (showApiKeyDialog) {
         AlertDialog(
@@ -1578,32 +1579,34 @@ private fun SemesterCoachTab(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("🔑", fontSize = 20.sp)
-                    Text("Gemini AI Setup", fontWeight = FontWeight.Bold)
+                    Text("OpenAI Setup", fontWeight = FontWeight.Bold)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Enter your Google Gemini API key to activate cloud generative AI responses. If left empty, PesaPouch Edge AI operates 100% offline.",
+                        "Save an OpenAI API key for cloud responses. It is encrypted on this device. Financial summaries and your question are sent to OpenAI when you ask for advice.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
                     OutlinedTextField(
                         value = tempKeyInput,
                         onValueChange = { tempKeyInput = it },
-                        placeholder = { Text("AIzaSy...") },
+                        placeholder = { Text("sk-proj-...") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
-                    if (geminiApiKey.isNotBlank()) {
+                    if (openAiApiKey.isNotBlank()) {
                         TextButton(
                             onClick = {
                                 tempKeyInput = ""
-                                vm.setGeminiApiKey("")
+                                vm.setOpenAiApiKey("")
                                 showApiKeyDialog = false
                             }
                         ) {
-                            Text("Clear Stored Key", color = MoneyExpense)
+                            Text("Clear Key", color = MoneyExpense)
                         }
                     }
                 }
@@ -1611,7 +1614,7 @@ private fun SemesterCoachTab(
             confirmButton = {
                 Button(
                     onClick = {
-                        vm.setGeminiApiKey(tempKeyInput)
+                        vm.setOpenAiApiKey(tempKeyInput)
                         showApiKeyDialog = false
                     },
                     shape = RoundedCornerShape(10.dp)
@@ -1642,11 +1645,11 @@ private fun SemesterCoachTab(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                             Text("🤖", fontSize = 24.sp)
                             Column {
-                                Text("PesaPouch AI Advisor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("PesaPulse AI Advisor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    if (geminiApiKey.isNotBlank()) "⚡ Gemini 2.5 Flash Online" else "🧠 Edge AI On-Device",
+                                    if (openAiApiKey.isNotBlank()) "⚡ OpenAI Key Saved" else "🧠 Offline Coach",
                                     fontSize = 11.sp,
-                                    color = if (geminiApiKey.isNotBlank()) PesaGreen else MaterialTheme.colorScheme.secondary,
+                                    color = if (openAiApiKey.isNotBlank()) PesaGreen else MaterialTheme.colorScheme.secondary,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -1654,13 +1657,13 @@ private fun SemesterCoachTab(
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(
                                 onClick = {
-                                    tempKeyInput = geminiApiKey
+                                    tempKeyInput = openAiApiKey
                                     showApiKeyDialog = true
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                             ) {
-                                Text(if (geminiApiKey.isNotBlank()) "🔑 Key ✓" else "🔑 Key", fontSize = 11.sp)
+                                Text(if (openAiApiKey.isNotBlank()) "🔑 Key ✓" else "🔑 Key", fontSize = 11.sp)
                             }
                             Button(
                                 onClick = { vm.requestAiFinancialAudit() },
@@ -1721,7 +1724,7 @@ private fun SemesterCoachTab(
                                     strokeWidth = 2.dp,
                                     color = PesaGreen
                                 )
-                                Text("PesaPouch AI is analyzing your finances...", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+                                Text("PesaPulse AI is analyzing your finances...", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
                             }
                         }
                     }

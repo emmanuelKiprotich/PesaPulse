@@ -23,6 +23,7 @@ import com.example.expensetracker.data.MobileLoan
 import com.example.expensetracker.data.PeerDebt
 import com.example.expensetracker.data.RecurringBill
 import com.example.expensetracker.data.SideHustleTransaction
+import com.example.expensetracker.security.OpenAiKeyStore
 import com.example.expensetracker.worker.SmsImporter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,7 +38,7 @@ import kotlinx.coroutines.launch
 import com.example.expensetracker.ai.FinancialContext
 import com.example.expensetracker.ai.FinancialHealthEngine
 import com.example.expensetracker.ai.FinancialHealthReport
-import com.example.expensetracker.ai.GeminiFinancialAdvisor
+import com.example.expensetracker.ai.OpenAiFinancialAdvisor
 import com.example.expensetracker.ai.RunwayForecast
 import com.example.expensetracker.ai.SpendingForecaster
 import kotlin.math.max
@@ -52,7 +53,8 @@ data class AiChatMessage(
 
 class ExpenseViewModel(
     private val repository: ExpenseRepository,
-    private val categorizer: ExpenseCategorizer
+    private val categorizer: ExpenseCategorizer,
+    private val openAiKeyStore: OpenAiKeyStore
 ) : ViewModel() {
 
     private val transactionParser = TransactionParser(categorizer)
@@ -109,13 +111,13 @@ class ExpenseViewModel(
         count
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
-    // Gemini & On-Device AI Financial Advisor State
-    val geminiApiKey = MutableStateFlow("")
+    // OpenAI & On-Device AI Financial Advisor State
+    val openAiApiKey = MutableStateFlow(openAiKeyStore.read())
     val isAiLoading = MutableStateFlow(false)
     val aiChatMessages = MutableStateFlow<List<AiChatMessage>>(
         listOf(
             AiChatMessage(
-                message = "👋 Hello! I am PesaPouch AI, your personal financial advisor. Ask me anything about your budget, Fuliza management, or tap below to generate a real-time financial audit!",
+                message = "👋 Hello! I am PesaPulse AI, your personal financial advisor. Ask me anything about your budget, Fuliza management, or tap below to generate a real-time financial audit!",
                 isFromUser = false
             )
         )
@@ -476,9 +478,11 @@ class ExpenseViewModel(
         }
     }
 
-    // AI Financial Advisor & Gemini Integration
-    fun setGeminiApiKey(key: String) {
-        geminiApiKey.value = key.trim()
+    // AI Financial Advisor & OpenAI Integration
+    fun setOpenAiApiKey(key: String) {
+        val cleaned = key.trim()
+        openAiKeyStore.write(cleaned)
+        openAiApiKey.value = cleaned
     }
 
     fun buildCurrentFinancialContext(): FinancialContext {
@@ -518,7 +522,7 @@ class ExpenseViewModel(
         viewModelScope.launch {
             try {
                 val ctx = buildCurrentFinancialContext()
-                val reply = GeminiFinancialAdvisor.getFinancialAdvice(geminiApiKey.value, ctx, trimmed)
+                val reply = OpenAiFinancialAdvisor.getFinancialAdvice(openAiApiKey.value, ctx, trimmed)
                 aiChatMessages.value = aiChatMessages.value + AiChatMessage(message = reply, isFromUser = false)
             } catch (e: Exception) {
                 aiChatMessages.value = aiChatMessages.value + AiChatMessage(
@@ -539,7 +543,7 @@ class ExpenseViewModel(
         viewModelScope.launch {
             try {
                 val ctx = buildCurrentFinancialContext()
-                val reply = GeminiFinancialAdvisor.getFinancialAdvice(geminiApiKey.value, ctx, null)
+                val reply = OpenAiFinancialAdvisor.getFinancialAdvice(openAiApiKey.value, ctx, null)
                 aiChatMessages.value = aiChatMessages.value + AiChatMessage(message = reply, isFromUser = false)
             } catch (e: Exception) {
                 aiChatMessages.value = aiChatMessages.value + AiChatMessage(
